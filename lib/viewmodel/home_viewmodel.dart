@@ -4,16 +4,20 @@ import 'package:depd_mvvm_2025/data/response/api_response.dart';
 import 'package:depd_mvvm_2025/data/response/status.dart';
 import 'package:depd_mvvm_2025/repository/home_repository.dart';
 
-// ViewModel untuk mengelola data dan state Home (provinsi, kota, ongkir)
+// ViewModel untuk mengelola data dan state Home (provinsi, kota, ongkir domestik & internasional)
 class HomeViewModel with ChangeNotifier {
   // Repository untuk akses API
   final _homeRepo = HomeRepository();
 
+  // ==========================================
+  // STATE: DOMESTIC
+  // ==========================================
+
   // State daftar provinsi
   ApiResponse<List<Province>> provinceList = ApiResponse.notStarted();
-  setProvinceList(ApiResponse<List<Province>> response) {
+  
+  void setProvinceList(ApiResponse<List<Province>> response) {
     provinceList = response;
-    // Untuk memberitahu semua widget yang sedang mendengarkan (listening) bahwa ketika ada perubahan data yang terjadi, maka widget tersebut perlu di-rebuild (render ulang).
     notifyListeners();
   }
 
@@ -21,15 +25,12 @@ class HomeViewModel with ChangeNotifier {
   Future getProvinceList() async {
     if (provinceList.status == Status.completed) return;
     setProvinceList(ApiResponse.loading());
-    // Panggil repository untuk fetch data dan sesuaikan output berdasarkan statusnya
+    
     _homeRepo
-        // fetchProvinceList() akan mengembalikan Future<List<Province>>
         .fetchProvinceList()
-        // Menggunakan then untuk menangani hasil sukses
         .then((value) {
           setProvinceList(ApiResponse.completed(value));
         })
-        // Menggunakan onError untuk menangani error
         .onError((error, _) {
           setProvinceList(ApiResponse.error(error.toString()));
         });
@@ -40,7 +41,8 @@ class HomeViewModel with ChangeNotifier {
 
   // State daftar kota asal
   ApiResponse<List<City>> cityOriginList = ApiResponse.notStarted();
-  setCityOriginList(ApiResponse<List<City>> response) {
+  
+  void setCityOriginList(ApiResponse<List<City>> response) {
     cityOriginList = response;
     notifyListeners();
   }
@@ -65,7 +67,8 @@ class HomeViewModel with ChangeNotifier {
 
   // State daftar kota tujuan
   ApiResponse<List<City>> cityDestinationList = ApiResponse.notStarted();
-  setCityDestinationList(ApiResponse<List<City>> response) {
+  
+  void setCityDestinationList(ApiResponse<List<City>> response) {
     cityDestinationList = response;
     notifyListeners();
   }
@@ -88,21 +91,60 @@ class HomeViewModel with ChangeNotifier {
         });
   }
 
-  // State daftar biaya ongkir
+  // State daftar biaya ongkir domestik
   ApiResponse<List<Costs>> costList = ApiResponse.notStarted();
-  setCostList(ApiResponse<List<Costs>> response) {
+  
+  void setCostList(ApiResponse<List<Costs>> response) {
     costList = response;
     notifyListeners();
   }
 
-  // Flag loading untuk proses cek ongkir
+  // ==========================================
+  // STATE: INTERNATIONAL
+  // ==========================================
+
+  // State daftar Negara (International Destination)
+  ApiResponse<List<Country>> countryList = ApiResponse.notStarted();
+
+  void setCountryList(ApiResponse<List<Country>> response) {
+    countryList = response;
+    notifyListeners();
+  }
+
+  // Ambil daftar Negara
+  Future getCountryList() async {
+    if (countryList.status == Status.completed) return;
+    
+    setCountryList(ApiResponse.loading());
+    _homeRepo.fetchCountryList()
+        .then((value) {
+          setCountryList(ApiResponse.completed(value));
+        })
+        .onError((error, _) {
+          setCountryList(ApiResponse.error(error.toString()));
+        });
+  }
+
+  // State daftar biaya ongkir Internasional
+  ApiResponse<List<InternationalCost>> internationalCostList = ApiResponse.notStarted();
+
+  void setInternationalCostList(ApiResponse<List<InternationalCost>> response) {
+    internationalCostList = response;
+    notifyListeners();
+  }
+
+  // ==========================================
+  // ACTIONS (CALCULATE)
+  // ==========================================
+
+  // Flag loading umum
   bool isLoading = false;
   void setLoading(bool value) {
     isLoading = value;
     notifyListeners();
   }
 
-  // Hitung biaya pengiriman (set loading + handle success/error). Terdapat objek yang merepresentasikan nilai (atau error) yang akan tersedia di masa depan (asynchronous)
+  // Hitung biaya pengiriman DOMESTIK
   Future checkShipmentCost(
     String origin,
     String originType,
@@ -128,6 +170,33 @@ class HomeViewModel with ChangeNotifier {
         })
         .onError((error, _) {
           setCostList(ApiResponse.error(error.toString()));
+          setLoading(false);
+        });
+  }
+
+  // Hitung biaya pengiriman INTERNASIONAL
+  Future checkInternationalShipmentCost(
+    String originCityId,
+    String destinationCountryId,
+    int weight,
+    String courier,
+  ) async {
+    setLoading(true);
+    setInternationalCostList(ApiResponse.loading());
+    
+    _homeRepo
+        .checkInternationalShipmentCost(
+          originCityId,
+          destinationCountryId,
+          weight,
+          courier,
+        )
+        .then((value) {
+          setInternationalCostList(ApiResponse.completed(value));
+          setLoading(false);
+        })
+        .onError((error, _) {
+          setInternationalCostList(ApiResponse.error(error.toString()));
           setLoading(false);
         });
   }
