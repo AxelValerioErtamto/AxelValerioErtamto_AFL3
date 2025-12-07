@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:depd_mvvm_2025/shared/style.dart';
 import 'package:depd_mvvm_2025/viewmodel/home_viewmodel.dart';
 import 'package:depd_mvvm_2025/data/response/status.dart';
+import 'package:depd_mvvm_2025/model/model.dart';
 import 'package:depd_mvvm_2025/view/widgets/widgets.dart'; 
 import 'router.dart'; 
 
@@ -51,10 +52,6 @@ class MyApp extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
               borderSide: BorderSide(color: Colors.grey[300]!),
             ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: Colors.grey[300]!),
-            ),
           ),
           useMaterial3: true,
         ),
@@ -64,7 +61,7 @@ class MyApp extends StatelessWidget {
 }
 
 // ==========================================
-// PAGE 1: DOMESTIC PAGE (UNTOUCHED)
+// PAGE 1: DOMESTIC PAGE (REAL)
 // ==========================================
 class DomesticPage extends StatefulWidget {
   const DomesticPage({super.key});
@@ -109,7 +106,6 @@ class _DomesticPageState extends State<DomesticPage> {
         title: const Text("Domestic Shipping"),
         centerTitle: true,
         backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
       ),
       body: Stack(
         children: [
@@ -178,7 +174,6 @@ class _DomesticPageState extends State<DomesticPage> {
                               builder: (context, vm, _) {
                                 final cities = vm.cityOriginList.data ?? [];
                                 final validId = cities.any((c) => c.id == selectedCityOriginId) ? selectedCityOriginId : null;
-                                
                                 return DropdownButtonFormField<int>(
                                   isExpanded: true,
                                   decoration: const InputDecoration(labelText: "Kota"),
@@ -222,7 +217,6 @@ class _DomesticPageState extends State<DomesticPage> {
                               builder: (context, vm, _) {
                                 final cities = vm.cityDestinationList.data ?? [];
                                 final validId = cities.any((c) => c.id == selectedCityDestinationId) ? selectedCityDestinationId : null;
-                                
                                 return DropdownButtonFormField<int>(
                                   isExpanded: true,
                                   decoration: const InputDecoration(labelText: "Kota"),
@@ -255,9 +249,7 @@ class _DomesticPageState extends State<DomesticPage> {
                     ],
                   ),
                 ),
-                
                 const SizedBox(height: 16),
-                
                 Consumer<HomeViewModel>(
                   builder: (context, vm, _) {
                     if (vm.costList.status == Status.loading) {
@@ -265,7 +257,6 @@ class _DomesticPageState extends State<DomesticPage> {
                     } else if (vm.costList.status == Status.completed) {
                       final costs = vm.costList.data ?? [];
                       if (costs.isEmpty) return const Text("Tidak ada data");
-
                       return ListView.builder(
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
@@ -279,10 +270,7 @@ class _DomesticPageState extends State<DomesticPage> {
                                 isScrollControlled: true,
                                 backgroundColor: Colors.transparent,
                                 builder: (context) {
-                                  return BottomSheetCost(
-                                    cost: costItem,
-                                    courierCode: selectedCourier, 
-                                  );
+                                  return BottomSheetCost(cost: costItem, courierCode: selectedCourier);
                                 },
                               );
                             },
@@ -297,14 +285,8 @@ class _DomesticPageState extends State<DomesticPage> {
               ],
             ),
           ),
-          
           Consumer<HomeViewModel>(
-            builder: (context, vm, _) {
-              if (vm.isLoading) {
-                return Container(color: Colors.black54, child: const Center(child: CircularProgressIndicator()));
-              }
-              return const SizedBox.shrink();
-            },
+            builder: (context, vm, _) => vm.isLoading ? Container(color: Colors.black54, child: const Center(child: CircularProgressIndicator())) : const SizedBox.shrink(),
           )
         ],
       ),
@@ -313,7 +295,7 @@ class _DomesticPageState extends State<DomesticPage> {
 }
 
 // ==========================================
-// PAGE 2: INTERNATIONAL PAGE (MOCKED & SIMPLE)
+// PAGE 2: INTERNATIONAL PAGE (REAL API)
 // ==========================================
 class InternationalPage extends StatefulWidget {
   const InternationalPage({super.key});
@@ -323,50 +305,17 @@ class InternationalPage extends StatefulWidget {
 }
 
 class _InternationalPageState extends State<InternationalPage> {
-  // Logic Variables
   final weightController = TextEditingController();
   final List<String> courierOptions = ["pos", "tiki", "jne", "expedito"];
   String selectedCourier = "pos";
-  int? selectedProvinceOriginId; // Real Data
-  int? selectedCityOriginId;     // Real Data
-  
-  // === MOCK DATA START ===
-  final List<String> mockCountries = ["Singapore", "Malaysia", "Japan", "USA", "Australia", "Thailand", "South Korea"];
-  String? selectedCountry; // Simple String for Mock
-  
-  bool isMockLoading = false;
-  List<Map<String, dynamic>> mockResults = [];
-
-  void _calculateMockCost() async {
-    if (selectedCityOriginId != null && selectedCountry != null && weightController.text.isNotEmpty) {
-      setState(() {
-        isMockLoading = true;
-        mockResults = []; // Clear previous results
-      });
-
-      // Simulate API Delay
-      await Future.delayed(const Duration(seconds: 2));
-
-      // Mock Response Data
-      setState(() {
-        isMockLoading = false;
-        mockResults = [
-          {"service": "Standard Intl", "cost": 250000, "etd": "5-7 Days", "courier": selectedCourier.toUpperCase()},
-          {"service": "Express Intl", "cost": 500000, "etd": "2-3 Days", "courier": selectedCourier.toUpperCase()},
-          {"service": "Super Eco", "cost": 120000, "etd": "14-20 Days", "courier": selectedCourier.toUpperCase()},
-        ];
-      });
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Mohon lengkapi data: Origin, Negara & Berat")));
-    }
-  }
-  // === MOCK DATA END ===
+  int? selectedProvinceOriginId;
+  int? selectedCityOriginId;
+  Country? selectedCountry;
 
   @override
   void initState() {
     super.initState();
     final vm = Provider.of<HomeViewModel>(context, listen: false);
-    // Reuse real Province fetcher for Origin (Realism)
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (vm.provinceList.status == Status.notStarted) {
         vm.getProvinceList();
@@ -374,24 +323,75 @@ class _InternationalPageState extends State<InternationalPage> {
     });
   }
 
+  void _showCountrySearchDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text("Cari Negara Tujuan"),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: 300,
+            child: Column(
+              children: [
+                TextField(
+                  decoration: const InputDecoration(
+                    hintText: "Ketik nama (min 3 huruf)...",
+                    prefixIcon: Icon(Icons.search),
+                    border: OutlineInputBorder(),
+                  ),
+                  onChanged: (value) {
+                    if (value.length >= 3) {
+                      Provider.of<HomeViewModel>(context, listen: false).getCountryList(value);
+                    }
+                  },
+                ),
+                const SizedBox(height: 10),
+                Expanded(
+                  child: Consumer<HomeViewModel>(
+                    builder: (context, vm, _) {
+                      if (vm.countryList.status == Status.loading) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      final list = vm.countryList.data ?? [];
+                      if (list.isEmpty) return const Center(child: Text("Cari negara..."));
+                      
+                      return ListView.builder(
+                        itemCount: list.length,
+                        itemBuilder: (context, index) {
+                          final country = list[index];
+                          return ListTile(
+                            title: Text(country.name ?? "-"),
+                            onTap: () {
+                              setState(() => selectedCountry = country);
+                              Navigator.pop(context);
+                            },
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final vm = Provider.of<HomeViewModel>(context);
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text("International Shipping (Mock)"),
-        centerTitle: true,
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-      ),
+      appBar: AppBar(title: const Text("International Shipping")),
       body: Stack(
         children: [
           SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 1. Couriers & Weight
+                // Courier & Weight
                 Row(
                   children: [
                     Expanded(
@@ -399,7 +399,7 @@ class _InternationalPageState extends State<InternationalPage> {
                         value: selectedCourier,
                         decoration: const InputDecoration(labelText: "Kurir"),
                         items: courierOptions.map((c) => DropdownMenuItem(value: c, child: Text(c.toUpperCase()))).toList(),
-                        onChanged: (val) => setState(() => selectedCourier = val!),
+                        onChanged: (v) => setState(() => selectedCourier = v!),
                       ),
                     ),
                     const SizedBox(width: 16),
@@ -413,16 +413,14 @@ class _InternationalPageState extends State<InternationalPage> {
                   ],
                 ),
                 const SizedBox(height: 16),
-
-                // 2. Origin (Using Real Data from VM)
-                const Text("Origin (Indonesia)", style: TextStyle(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
+                
+                // Origin
                 Consumer<HomeViewModel>(
                   builder: (context, vm, _) {
                     final provinces = vm.provinceList.data ?? [];
                     return DropdownButtonFormField<int>(
                       isExpanded: true,
-                      decoration: const InputDecoration(labelText: "Provinsi"),
+                      decoration: const InputDecoration(labelText: "Provinsi Asal"),
                       value: selectedProvinceOriginId,
                       items: provinces.map((p) => DropdownMenuItem(value: p.id, child: Text(p.name ?? ""))).toList(),
                       onChanged: (val) {
@@ -439,68 +437,76 @@ class _InternationalPageState extends State<InternationalPage> {
                     final validId = cities.any((c) => c.id == selectedCityOriginId) ? selectedCityOriginId : null;
                     return DropdownButtonFormField<int>(
                       isExpanded: true,
-                      decoration: const InputDecoration(labelText: "Kota"),
+                      decoration: const InputDecoration(labelText: "Kota Asal"),
                       value: validId,
                       items: cities.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name ?? ""))).toList(),
                       onChanged: (val) => setState(() => selectedCityOriginId = val),
                     );
                   },
                 ),
-
                 const SizedBox(height: 16),
-
-                // 3. Destination (MOCKED Simple Dropdown)
-                const Text("Destination (International)", style: TextStyle(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  value: selectedCountry,
-                  decoration: const InputDecoration(labelText: "Negara Tujuan"),
-                  items: mockCountries.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-                  onChanged: (val) => setState(() => selectedCountry = val),
+                
+                // Destination Search
+                InkWell(
+                  onTap: () => _showCountrySearchDialog(context),
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                      labelText: "Negara Tujuan",
+                      border: OutlineInputBorder(),
+                      suffixIcon: Icon(Icons.arrow_drop_down),
+                    ),
+                    child: Text(
+                      selectedCountry?.name ?? "Klik untuk cari negara",
+                      style: TextStyle(color: selectedCountry == null ? Colors.grey : Colors.black),
+                    ),
+                  ),
                 ),
-
                 const SizedBox(height: 24),
-
-                // 4. Button
+                
+                // Button
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: _calculateMockCost,
-                    child: const Text("Hitung Ongkir Internasional"),
+                    onPressed: () {
+                      if (selectedCityOriginId != null && selectedCountry != null && weightController.text.isNotEmpty) {
+                        vm.checkInternationalShipmentCost(
+                          selectedCityOriginId.toString(),
+                          selectedCountry!.id.toString(),
+                          int.tryParse(weightController.text) ?? 1000,
+                          selectedCourier
+                        );
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Lengkapi Data")));
+                      }
+                    },
+                    child: const Text("Cek Ongkir"),
                   ),
                 ),
-
                 const SizedBox(height: 24),
-
-                // 5. Results (MOCKED List)
-                if (mockResults.isNotEmpty)
-                  ListView.separated(
+                
+                // Results
+                if (vm.internationalCostList.status == Status.completed)
+                   ListView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    itemCount: mockResults.length,
-                    separatorBuilder: (_,__) => const SizedBox(height: 10),
+                    itemCount: vm.internationalCostList.data?.length ?? 0,
                     itemBuilder: (context, index) {
-                      final item = mockResults[index];
+                      final item = vm.internationalCostList.data![index];
                       return Card(
-                        elevation: 2,
                         child: ListTile(
-                          leading: const Icon(Icons.flight_takeoff, color: Colors.blue),
-                          title: Text("${item['courier']} - ${item['service']}"),
-                          subtitle: Text("Estimasi: ${item['etd']}"),
-                          trailing: Text("Rp ${item['cost']}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.orange)),
+                          title: Text("${item.name} - ${item.service}"),
+                          subtitle: Text("ETD: ${item.etd}"),
+                          trailing: Text("${item.currency} ${item.cost}", style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.orange)),
                         ),
                       );
                     },
                   )
-                else if (!isMockLoading)
-                   const Center(child: Text("Silahkan hitung ongkir untuk melihat hasil.", style: TextStyle(color: Colors.grey))),
+                else if (vm.internationalCostList.status == Status.error)
+                  Center(child: Text("Error: ${vm.internationalCostList.message}", style: const TextStyle(color: Colors.red)))
               ],
             ),
           ),
-
-          // Loading Overlay
-          if (isMockLoading)
-            Container(color: Colors.black54, child: const Center(child: CircularProgressIndicator())),
+          if (vm.isLoading) Container(color: Colors.black54, child: const Center(child: CircularProgressIndicator())),
         ],
       ),
     );
@@ -508,7 +514,7 @@ class _InternationalPageState extends State<InternationalPage> {
 }
 
 // ==========================================
-// PAGE 3: ABOUT PAGE (UNTOUCHED)
+// PAGE 3: ABOUT PAGE
 // ==========================================
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
